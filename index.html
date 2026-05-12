@@ -1,0 +1,1420 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <title>Snake II</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=VT323&family=Silkscreen:wght@400;700&display=swap"
+    rel="stylesheet">
+  <style>
+    *,
+    *::before,
+    *::after {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box
+    }
+
+    :root {
+      --lcd-bg: #9bbc0f;
+      --lcd-light: #8bac0f;
+      --lcd-dark: #306230;
+      --lcd-darkest: #0f380f;
+      --lcd-frame: #7a9a0c;
+      --btn-bg: #2d4a1a;
+      --btn-face: #3a6024;
+      --btn-active: #1e3510;
+      --btn-text: #c4d8a0;
+      --btn-shadow: #1a2e0d;
+    }
+
+    html,
+    body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: var(--lcd-frame);
+      font-family: 'VT323', monospace;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+      touch-action: none;
+    }
+
+    body::after {
+      content: '';
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 1000;
+      background: repeating-linear-gradient(0deg, transparent, transparent 2px, rgba(15, 56, 15, 0.035) 2px, rgba(15, 56, 15, 0.035) 4px);
+    }
+
+    body::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 999;
+      background: radial-gradient(ellipse at center, transparent 50%, rgba(15, 56, 15, 0.1) 100%);
+    }
+
+    .game-wrapper {
+      width: 100%;
+      height: 100%;
+      display: flex;
+      flex-direction: column
+    }
+
+    /* HUD — sits on the darker frame */
+    .hud {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 6px 14px;
+      color: var(--lcd-darkest);
+      font-size: 20px;
+      flex-shrink: 0;
+      z-index: 100;
+    }
+
+    .hud span {
+      opacity: .85
+    }
+
+    .speed-bar {
+      display: flex;
+      gap: 3px
+    }
+
+    .speed-dot {
+      width: 9px;
+      height: 9px;
+      background: var(--lcd-light);
+      border: 1.5px solid var(--lcd-dark);
+      transition: background .2s
+    }
+
+    .speed-dot.active {
+      background: var(--lcd-darkest)
+    }
+
+    /* Canvas area — bright LCD */
+    .canvas-area {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+      min-height: 0;
+      overflow: hidden;
+      background: var(--lcd-frame);
+    }
+
+    canvas#game {
+      display: block;
+      image-rendering: pixelated;
+      z-index: 1
+    }
+
+    /* Overlays — match canvas bright area */
+    .overlay {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      z-index: 500;
+      background: var(--lcd-bg-overlay, rgba(155, 188, 15, .94));
+      overflow-y: auto;
+      padding: 16px 12px;
+    }
+
+    .overlay.hidden {
+      display: none
+    }
+
+    .controls-area.hidden {
+      display: none
+    }
+
+    .overlay h1 {
+      font-family: 'Silkscreen', monospace;
+      font-size: 42px;
+      color: var(--lcd-darkest);
+      text-shadow: 3px 3px 0 var(--lcd-dark);
+      letter-spacing: 3px
+    }
+
+    .overlay h2 {
+      font-family: 'Silkscreen', monospace;
+      font-size: 36px;
+      color: var(--lcd-darkest);
+      text-shadow: 2px 2px 0 var(--lcd-dark)
+    }
+
+    .title-snake {
+      margin: 10px 0 14px
+    }
+
+    .settings {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      width: 100%;
+      max-width: 340px;
+      margin: 4px 0 10px
+    }
+
+    .setting-group {
+      text-align: center
+    }
+
+    .setting-label {
+      font-size: 15px;
+      color: var(--lcd-dark);
+      margin-bottom: 3px;
+      letter-spacing: 2px
+    }
+
+    .setting-options {
+      display: flex;
+      gap: 3px;
+      justify-content: center;
+      flex-wrap: wrap
+    }
+
+    .setting-btn {
+      font-family: 'VT323', monospace;
+      font-size: 15px;
+      padding: 5px 9px;
+      border: 2px solid var(--lcd-darkest);
+      background: var(--lcd-bg);
+      color: var(--lcd-darkest);
+      cursor: pointer;
+      transition: all .1s;
+      -webkit-tap-highlight-color: transparent;
+      touch-action: manipulation;
+      min-width: 40px;
+    }
+
+    .setting-btn:active {
+      transform: scale(.95)
+    }
+
+    .setting-btn.sel {
+      background: var(--lcd-darkest);
+      color: var(--lcd-bg)
+    }
+
+    .start-btn {
+      font-family: 'Silkscreen', monospace;
+      font-size: 18px;
+      padding: 10px 28px;
+      border: 3px solid var(--lcd-darkest);
+      background: var(--lcd-darkest);
+      color: var(--lcd-bg);
+      cursor: pointer;
+      box-shadow: 3px 3px 0 var(--lcd-dark);
+      letter-spacing: 2px;
+      touch-action: manipulation;
+      -webkit-tap-highlight-color: transparent;
+      animation: pulse-btn 2s ease-in-out infinite;
+    }
+
+    .start-btn:active {
+      transform: translate(2px, 2px);
+      box-shadow: 1px 1px 0 var(--lcd-dark)
+    }
+
+    @keyframes pulse-btn {
+
+      0%,
+      100% {
+        opacity: 1
+      }
+
+      50% {
+        opacity: .7
+      }
+    }
+
+    .hint {
+      font-size: 16px;
+      color: var(--lcd-dark);
+      margin-top: 8px;
+      animation: blink 1.2s step-end infinite
+    }
+
+    .final-score {
+      font-size: 26px;
+      color: var(--lcd-darkest);
+      margin: 6px 0
+    }
+
+    .go-settings {
+      font-size: 13px;
+      color: var(--lcd-dark);
+      letter-spacing: 1px;
+      margin-bottom: 2px
+    }
+
+    .new-best {
+      font-size: 20px;
+      color: var(--lcd-darkest);
+      margin-bottom: 4px;
+      letter-spacing: 2px
+    }
+
+    @keyframes blink {
+      50% {
+        opacity: 0
+      }
+    }
+
+    .go-buttons {
+      display: flex;
+      gap: 8px;
+      margin-top: 14px;
+      flex-wrap: wrap;
+      justify-content: center
+    }
+
+    .go-btn {
+      font-family: 'VT323', monospace;
+      font-size: 18px;
+      padding: 8px 20px;
+      border: 2px solid var(--lcd-darkest);
+      cursor: pointer;
+      touch-action: manipulation;
+      -webkit-tap-highlight-color: transparent;
+      letter-spacing: 1px;
+    }
+
+    .go-btn.primary {
+      background: var(--lcd-darkest);
+      color: var(--lcd-bg)
+    }
+
+    .go-btn.secondary {
+      background: var(--lcd-bg);
+      color: var(--lcd-darkest)
+    }
+
+    .go-btn:active {
+      transform: scale(.96)
+    }
+
+    /* Controls area — on the darker frame */
+    .controls-area {
+      flex-direction: row;
+      flex-shrink: 0;
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      padding: 8px 16px 14px;
+      gap: 10px;
+      width: 100%;
+      z-index: 100;
+    }
+
+    .controls-area.left-handed {
+      flex-direction: row-reverse;
+    }
+
+    .dpad {
+      display: grid;
+      grid-template-areas: ". up ." "left down right";
+      grid-template-columns: 60px 60px 60px;
+      grid-template-rows: 60px 60px;
+      gap: 4px;
+    }
+
+    .dpad-btn {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border: none;
+      border-radius: 10px;
+      background: linear-gradient(180deg, var(--btn-face), var(--btn-bg));
+      box-shadow: 0 3px 0 var(--btn-shadow), inset 0 1px 0 rgba(255, 255, 255, .08);
+      cursor: pointer;
+      transition: transform .06s, box-shadow .06s;
+      -webkit-tap-highlight-color: transparent;
+      touch-action: manipulation;
+    }
+
+    .dpad-btn:active,
+    .dpad-btn.pressed {
+      transform: translateY(3px);
+      box-shadow: 0 0 0 var(--btn-shadow);
+      background: linear-gradient(180deg, var(--btn-active), var(--btn-bg))
+    }
+
+    .dpad-btn svg {
+      width: 20px;
+      height: 20px;
+      fill: var(--btn-text);
+      opacity: .8
+    }
+
+    .dpad-btn.up {
+      grid-area: up
+    }
+
+    .dpad-btn.down {
+      grid-area: down
+    }
+
+    .dpad-btn.left {
+      grid-area: left
+    }
+
+    .dpad-btn.right {
+      grid-area: right
+    }
+
+    .side-buttons {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      align-items: flex-start;
+      justify-content: flex-end;
+    }
+
+    .controls-area.left-handed .side-buttons {
+      align-items: flex-end;
+    }
+
+    .action-btn {
+      width: 68px;
+      height: 42px;
+      border: none;
+      border-radius: 10px;
+      background: linear-gradient(180deg, var(--btn-face), var(--btn-bg));
+      box-shadow: 0 3px 0 var(--btn-shadow), inset 0 1px 0 rgba(255, 255, 255, .08);
+      color: var(--btn-text);
+      font-family: 'Silkscreen', monospace;
+      font-size: 9px;
+      letter-spacing: 1px;
+      cursor: pointer;
+      transition: transform .06s, box-shadow .06s;
+      -webkit-tap-highlight-color: transparent;
+      touch-action: manipulation;
+      opacity: .8;
+    }
+
+    .action-btn:active,
+    .action-btn.pressed {
+      transform: translateY(3px);
+      box-shadow: 0 0 0 var(--btn-shadow);
+      background: linear-gradient(180deg, var(--btn-active), var(--btn-bg))
+    }
+
+    .action-btn.play-btn {
+      height: 50px;
+      font-size: 10px;
+      opacity: .9
+    }
+
+    .desktop-hint {
+      position: fixed;
+      bottom: 6px;
+      left: 50%;
+      transform: translateX(-50%);
+      font-size: 11px;
+      color: var(--lcd-dark);
+      opacity: .45;
+      z-index: 100;
+      pointer-events: none;
+      white-space: nowrap;
+      letter-spacing: 1px;
+    }
+
+    @media(min-width:800px)and(min-height:700px) {
+      .dpad {
+        grid-template-columns: 68px 68px 68px;
+        grid-template-rows: 68px 68px;
+        gap: 4px
+      }
+
+      .dpad-btn svg {
+        width: 24px;
+        height: 24px
+      }
+
+      .action-btn {
+        width: 76px;
+        height: 46px;
+        font-size: 10px
+      }
+
+      .action-btn.play-btn {
+        height: 56px
+      }
+    }
+
+    @media(max-height:560px) {
+      .hud {
+        padding: 3px 10px;
+        font-size: 16px
+      }
+
+      .speed-dot {
+        width: 7px;
+        height: 7px
+      }
+
+      .controls-area {
+        padding: 4px 10px 8px
+      }
+
+      .dpad {
+        grid-template-columns: 50px 50px 50px;
+        grid-template-rows: 50px 50px;
+        gap: 2px
+      }
+
+      .dpad-btn svg {
+        width: 16px;
+        height: 16px
+      }
+
+      .action-btn {
+        width: 56px;
+        height: 34px;
+        font-size: 8px
+      }
+
+      .action-btn.play-btn {
+        height: 40px
+      }
+
+      .overlay h1 {
+        font-size: 32px
+      }
+
+      .overlay h2 {
+        font-size: 28px
+      }
+
+      .settings {
+        gap: 6px
+      }
+
+      .setting-btn {
+        font-size: 13px;
+        padding: 3px 7px
+      }
+
+      .start-btn {
+        font-size: 15px;
+        padding: 7px 20px
+      }
+    }
+
+    @media(max-width:380px) {
+      .dpad {
+        grid-template-columns: 52px 52px 52px;
+        grid-template-rows: 52px 52px
+      }
+
+      .controls-area {
+        padding: 6px 8px 10px
+      }
+    }
+  </style>
+</head>
+
+<body>
+
+  <div class="game-wrapper">
+    <div class="hud">
+      <span id="scoreDisplay">SCORE: 0</span>
+      <div class="speed-bar" id="speedBar">
+        <div class="speed-dot active"></div>
+        <div class="speed-dot"></div>
+        <div class="speed-dot"></div>
+        <div class="speed-dot"></div>
+        <div class="speed-dot"></div>
+      </div>
+      <span id="highDisplay">BEST: 0</span>
+    </div>
+
+    <div class="canvas-area" id="canvasArea">
+      <canvas id="game"></canvas>
+
+      <div id="bigFoodStatus"
+        style="position: absolute; top: 12px; left: 50%; transform: translateX(-50%); display: none; flex-direction: column; align-items: center; z-index: 400; pointer-events: none; opacity: 0.9;">
+        <div
+          style="color: var(--lcd-darkest); font-size: 24px; font-weight: bold; text-shadow: 2px 2px 0 var(--lcd-bg), -2px 2px 0 var(--lcd-bg), 2px -2px 0 var(--lcd-bg), -2px -2px 0 var(--lcd-bg);">
+          BONUS: <span id="bfScore">50</span>
+        </div>
+        <div
+          style="width: 140px; height: 10px; border: 2px solid var(--lcd-darkest); background: var(--lcd-bg); margin-top: 2px; box-shadow: 1px 1px 0 var(--lcd-bg), -1px -1px 0 var(--lcd-bg), 1px -1px 0 var(--lcd-bg), -1px 1px 0 var(--lcd-bg);">
+          <div id="bfBar"
+            style="height: 100%; background: var(--lcd-darkest); width: 100%; transition: width 0.1s linear;"></div>
+        </div>
+      </div>
+
+      <div class="overlay" id="titleScreen">
+        <h1>SNAKE III</h1>
+        <canvas class="title-snake" id="titleSnake" width="180" height="36"></canvas>
+        <div class="settings">
+          <div class="setting-group">
+            <div class="setting-label">LEVEL</div>
+            <div class="setting-options" data-setting="difficulty">
+              <button class="setting-btn" data-value="easy">EASY</button>
+              <button class="setting-btn sel" data-value="normal">NORMAL</button>
+              <button class="setting-btn" data-value="hard">HARD</button>
+              <button class="setting-btn" data-value="expert">EXPERT</button>
+            </div>
+            <div class="hint"
+              style="margin-top:3px; margin-bottom:5px; font-size:14px; opacity:0.85; animation:none; letter-spacing:1px;"
+              id="diffValueHint"></div>
+          </div>
+        </div>
+        <div class="go-buttons" style="margin-top: 14px; width: 100%; max-width: 200px;">
+          <button class="go-btn secondary" id="btnOpenSettings">CONFIG</button>
+          <button class="start-btn" id="startBtn" style="animation: none;">START</button>
+        </div>
+      </div>
+
+      <div class="overlay hidden" id="settingsScreen">
+        <h2>CONFIG</h2>
+        <div class="settings">
+          <div class="setting-group">
+            <div class="setting-label">WALL</div>
+            <div class="setting-options" data-setting="walls">
+              <button class="setting-btn sel" data-value="false">OFF</button>
+              <button class="setting-btn" data-value="true">ON</button>
+            </div>
+          </div>
+          <div class="setting-group">
+            <div class="setting-label">OBSTACLES</div>
+            <div class="setting-options" data-setting="obstacles">
+              <button class="setting-btn sel" data-value="false">OFF</button>
+              <button class="setting-btn" data-value="true">ON</button>
+            </div>
+          </div>
+          <div class="setting-group">
+            <div class="setting-label">TIMER</div>
+            <div class="setting-options" data-setting="foodTimer">
+              <button class="setting-btn sel" data-value="false">OFF</button>
+              <button class="setting-btn" data-value="true">ON</button>
+            </div>
+          </div>
+          <div class="setting-group">
+            <div class="setting-label">AUDIO</div>
+            <div class="setting-options" data-setting="audio">
+              <button class="setting-btn" data-value="false">OFF</button>
+              <button class="setting-btn sel" data-value="true">ON</button>
+            </div>
+          </div>
+          <div class="setting-group">
+            <div class="setting-label">GHOST</div>
+            <div class="setting-options" data-setting="ghostMode">
+              <button class="setting-btn sel" data-value="false">OFF</button>
+              <button class="setting-btn" data-value="true">ON</button>
+            </div>
+          </div>
+          <div class="setting-group">
+            <div class="setting-label">HAND</div>
+            <div class="setting-options" data-setting="leftHanded">
+              <button class="setting-btn sel" data-value="false">LEFT</button>
+              <button class="setting-btn" data-value="true">RIGHT</button>
+            </div>
+          </div>
+          <div class="setting-group">
+            <div class="setting-label">THEME</div>
+            <div class="setting-options" data-setting="theme">
+              <button class="setting-btn sel" data-value="green">GREEN</button>
+              <button class="setting-btn" data-value="gray">GRAY</button>
+              <button class="setting-btn" data-value="red">RED</button>
+              <button class="setting-btn" data-value="pink">PINK</button>
+              <button class="setting-btn" data-value="purple">PURPLE</button>
+              <button class="setting-btn" data-value="blue">BLUE</button>
+            </div>
+          </div>
+        </div>
+        <button class="go-btn secondary" id="btnCloseSettings" style="margin-top: 14px;">BACK</button>
+      </div>
+
+      <div class="overlay hidden" id="gameOverOverlay">
+        <h2>GAME OVER</h2>
+        <div class="go-settings" id="goSettings"></div>
+        <div class="final-score" id="finalScore">SCORE: 0</div>
+        <div class="new-best" id="newBest" style="display:none">★ NEW RECORD ★</div>
+        <div class="go-buttons">
+          <button class="go-btn secondary" id="btnRevive" style="font-size:14px; padding: 6px 14px;">RESUME</button>
+          <button class="go-btn primary" id="btnPlayAgain">PLAY AGAIN</button>
+          <button class="go-btn secondary" id="btnMenu">MENU</button>
+        </div>
+      </div>
+
+      <div class="overlay hidden" id="pauseOverlay">
+        <h2>PAUSED</h2>
+        <div class="hint">TOUCH IN START OR PAUSE TO CONTINUE</div>
+      </div>
+
+      <div class="overlay hidden" id="confirmOverlay">
+        <h2>QUIT?</h2>
+        <div class="hint" style="text-align: center; max-width: 80%;">ARE YOU SURE YOU WANT TO QUIT THE CURRENT GAME?
+        </div>
+        <div class="go-buttons" style="margin-top: 24px;">
+          <button class="go-btn secondary" id="btnConfirmQuit">YES</button>
+          <button class="go-btn primary" id="btnCancelQuit">NO</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="controls-area hidden" id="controlsArea">
+      <div class="dpad">
+        <button class="dpad-btn up" id="btnUp" aria-label="Up">
+          <svg viewBox="0 0 24 24">
+            <path d="M12 4L4 14h5v6h6v-6h5z" />
+          </svg>
+        </button>
+        <button class="dpad-btn left" id="btnLeft" aria-label="Left">
+          <svg viewBox="0 0 24 24">
+            <path d="M4 12L14 4v5h6v6h-6v5z" />
+          </svg>
+        </button>
+        <button class="dpad-btn down" id="btnDown" aria-label="Down">
+          <svg viewBox="0 0 24 24">
+            <path d="M12 20l8-10h-5V4H9v6H4z" />
+          </svg>
+        </button>
+        <button class="dpad-btn right" id="btnRight" aria-label="Right">
+          <svg viewBox="0 0 24 24">
+            <path d="M20 12L10 4v5H4v6h6v5z" />
+          </svg>
+        </button>
+      </div>
+      <div class="side-buttons">
+        <button class="action-btn play-btn" id="btnPlayPause">START</button>
+        <button class="action-btn" id="btnActionMenu">MENU</button>
+        <button class="action-btn" id="btnActionConfig">CONFIG</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="desktop-hint" id="desktopHint">ARROWS / WASD · ENTER: START · P: PAUSE</div>
+
+  <script>
+    (() => {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      let actx = null;
+      function ensureAudio() { if (!actx) actx = new AC(); }
+      function beep(f, d, v = .07) {
+        if (!settings.audio) return;
+        try {
+          ensureAudio(); const o = actx.createOscillator(), g = actx.createGain();
+          o.type = 'square'; o.frequency.value = f; g.gain.value = v;
+          g.gain.exponentialRampToValueAtTime(.001, actx.currentTime + d);
+          o.connect(g); g.connect(actx.destination); o.start(); o.stop(actx.currentTime + d);
+        } catch (e) { }
+      }
+      function sfxEat() { beep(880, .06); setTimeout(() => beep(1100, .08), 60); }
+      function sfxDie() { beep(200, .15); setTimeout(() => beep(150, .2), 150); setTimeout(() => beep(100, .3), 350); }
+      function sfxClick() { beep(440, .03, .04); }
+      function sfxMiss() { beep(150, .1, .05); setTimeout(() => beep(100, .1, .05), 80); }
+      function sfxBonus() { beep(523, .08); setTimeout(() => beep(659, .08), 80); setTimeout(() => beep(784, .08), 160); setTimeout(() => beep(1046, .2), 240); }
+
+      const DIFF = {
+        easy: { label: 'EASY', base: 180, step: 20, scorePer: 80, obsPct: 0.03, foodTime: 15000, foodValue: 10, bigFoodTime: 15000, bigFoodMax: 50 },
+        normal: { label: 'NORMAL', base: 140, step: 20, scorePer: 75, obsPct: 0.05, foodTime: 10000, foodValue: 15, bigFoodTime: 12000, bigFoodMax: 75 },
+        hard: { label: 'HARD', base: 100, step: 15, scorePer: 60, obsPct: 0.07, foodTime: 6500, foodValue: 20, bigFoodTime: 9000, bigFoodMax: 100 },
+        expert: { label: 'EXPERT', base: 70, step: 10, scorePer: 60, obsPct: 0.10, foodTime: 4000, foodValue: 30, bigFoodTime: 6000, bigFoodMax: 150 },
+      };
+
+      const THEMES = {
+        green: { lcd: ['#9bbc0f', '#8bac0f', '#306230', '#0f380f'], frame: '#7a9a0c', btn: ['#2d4a1a', '#3a6024', '#1e3510', '#c4d8a0', '#1a2e0d'] },
+        gray: { lcd: ['#ccd0d4', '#abb3b8', '#5c646b', '#24292e'], frame: '#768390', btn: ['#2d333b', '#444c56', '#22272e', '#adbac7', '#1c2128'] },
+        red: { lcd: ['#f2b8b8', '#e88989', '#9c1f1f', '#4f0202'], frame: '#ba4343', btn: ['#381818', '#522121', '#260a0a', '#f5d5d5', '#170404'] },
+        pink: { lcd: ['#facae3', '#f29ec9', '#b5317a', '#5c0b38'], frame: '#c95995', btn: ['#381c2a', '#54263b', '#26121b', '#fae1ee', '#1c0912'] },
+        purple: { lcd: ['#d1b3e8', '#b991db', '#6a2c91', '#371059'], frame: '#8a4baf', btn: ['#2d1b38', '#422554', '#1f0f29', '#e3d2f0', '#160821'] },
+        blue: { lcd: ['#9eceeb', '#75b5e3', '#25597d', '#0d283d'], frame: '#4b91c2', btn: ['#1d2e3d', '#2c465e', '#121e29', '#d1e6f5', '#0c151c'] }
+      };
+
+      let C = {
+        bg: '#9bbc0f', grid: '#8bac0f', snake: '#0f380f', snakeEye: '#9bbc0f',
+        food: '#306230', foodInner: '#0f380f', wall: '#0f380f', wallDot: '#9bbc0f',
+      };
+
+      function applyTheme(name) {
+        const t = THEMES[name] || THEMES.green;
+        const root = document.documentElement;
+        root.style.setProperty('--lcd-bg', t.lcd[0]);
+        root.style.setProperty('--lcd-bg-overlay', t.lcd[0] + 'f0');
+        root.style.setProperty('--lcd-light', t.lcd[1]);
+        root.style.setProperty('--lcd-dark', t.lcd[2]);
+        root.style.setProperty('--lcd-darkest', t.lcd[3]);
+        root.style.setProperty('--lcd-frame', t.frame);
+        root.style.setProperty('--btn-bg', t.btn[0]);
+        root.style.setProperty('--btn-face', t.btn[1]);
+        root.style.setProperty('--btn-active', t.btn[2]);
+        root.style.setProperty('--btn-text', t.btn[3]);
+        root.style.setProperty('--btn-shadow', t.btn[4]);
+        C.bg = t.lcd[0]; C.grid = t.lcd[1]; C.snake = t.lcd[3]; C.snakeEye = t.lcd[0];
+        C.food = t.lcd[2]; C.foodInner = t.lcd[3]; C.wall = t.lcd[3]; C.wallDot = t.lcd[0];
+      }
+
+      const defaultSettings = { difficulty: 'normal', walls: false, obstacles: false, foodTimer: false, audio: true, ghostMode: false, theme: 'green', leftHanded: false };
+      let settings = { ...defaultSettings };
+      try {
+        const saved = localStorage.getItem('snake2_settings');
+        if (saved) {
+          settings = { ...settings, ...JSON.parse(saved) };
+          if (settings.ghostMode && !settings.walls) settings.ghostMode = false;
+        }
+      } catch (e) { }
+
+      function updateHandedness() {
+        const controlsArea = document.getElementById('controlsArea');
+        if (settings.leftHanded) {
+          controlsArea.classList.add('left-handed');
+        } else {
+          controlsArea.classList.remove('left-handed');
+        }
+      }
+      updateHandedness();
+
+      function getFoodValue() {
+        if (!settings || !DIFF[settings.difficulty]) return 10;
+        let v = DIFF[settings.difficulty].foodValue;
+        if (settings.walls) v += 5;
+        if (settings.obstacles) v += 5;
+        if (settings.foodTimer) v += 5;
+        return v;
+      }
+
+      function updateDiffHint() {
+        const hintEl = document.getElementById('diffValueHint');
+        if (hintEl && DIFF[settings.difficulty]) {
+          hintEl.textContent = `APPLE VALUE: +${getFoodValue()} PTS`;
+        }
+      }
+
+      applyTheme(settings.theme);
+      updateDiffHint();
+
+      document.querySelectorAll('.setting-options').forEach(group => {
+        const key = group.dataset.setting;
+        const valStr = String(settings[key]);
+        group.querySelectorAll('.setting-btn').forEach(b => {
+          if (b.dataset.value === valStr) b.classList.add('sel');
+          else b.classList.remove('sel');
+        });
+      });
+
+      function saveSettings() {
+        try { localStorage.setItem('snake2_settings', JSON.stringify(settings)); } catch (e) { }
+      }
+
+      document.querySelectorAll('.setting-options').forEach(group => {
+        const key = group.dataset.setting;
+        group.querySelectorAll('.setting-btn').forEach(btn => {
+          const handler = e => {
+            e.preventDefault(); e.stopPropagation(); ensureAudio(); sfxClick();
+            group.querySelectorAll('.setting-btn').forEach(b => b.classList.remove('sel'));
+            btn.classList.add('sel');
+            const v = btn.dataset.value;
+            if (key === 'difficulty') { settings.difficulty = v; }
+            else if (key === 'walls') settings.walls = v === 'true';
+            else if (key === 'obstacles') settings.obstacles = v === 'true';
+            else if (key === 'foodTimer') settings.foodTimer = v === 'true';
+            else if (key === 'audio') settings.audio = v === 'true';
+            else if (key === 'ghostMode') settings.ghostMode = v === 'true';
+            else if (key === 'leftHanded') { settings.leftHanded = v === 'true'; updateHandedness(); }
+            else if (key === 'theme') { settings.theme = v; applyTheme(v); }
+
+            if (settings.ghostMode && !settings.walls) {
+              if (key === 'ghostMode') {
+                settings.walls = true;
+                const wg = document.querySelector('.setting-options[data-setting="walls"]');
+                wg.querySelectorAll('.setting-btn').forEach(b => b.classList.remove('sel'));
+                wg.querySelector('.setting-btn[data-value="true"]').classList.add('sel');
+              } else if (key === 'walls') {
+                settings.ghostMode = false;
+                const gg = document.querySelector('.setting-options[data-setting="ghostMode"]');
+                gg.querySelectorAll('.setting-btn').forEach(b => b.classList.remove('sel'));
+                gg.querySelector('.setting-btn[data-value="false"]').classList.add('sel');
+              }
+            }
+            updateDiffHint();
+            saveSettings();
+          };
+          btn.addEventListener('click', handler);
+          btn.addEventListener('touchend', handler);
+        });
+      });
+
+      const canvas = document.getElementById('game');
+      const ctx = canvas.getContext('2d');
+      const canvasArea = document.getElementById('canvasArea');
+      let COLS, ROWS, CELL, W, H;
+
+      function resize() {
+        const aw = canvasArea.clientWidth - 12;
+        const ah = canvasArea.clientHeight - 12;
+        CELL = Math.max(10, Math.min(18, Math.floor(Math.min(aw / 24, ah / 20))));
+        COLS = Math.max(10, Math.min(30, Math.floor(aw / CELL)));
+        ROWS = Math.max(8, Math.min(24, Math.floor(ah / CELL)));
+        W = COLS * CELL; H = ROWS * CELL;
+        canvas.width = W; canvas.height = H;
+        canvas.style.width = W + 'px'; canvas.style.height = H + 'px';
+      }
+
+      let snake, dir, nextDir, food, score, highScore, speed;
+      let gameRunning, gamePaused, gameOver, started;
+      let lastMove, animFrame;
+      let walls = [];
+      let foodRemaining = 0;
+      let reviveTimeLeft = 0;
+      let foodsEatenCounter = 0;
+      let bigFood = null;
+      let bigFoodRemaining = 0;
+      let bigFoodMaxTime = 0;
+      let floatingTexts = [];
+
+      highScore = parseInt(localStorage.getItem('snake2_hi') || '0', 10);
+
+      const titleScreen = document.getElementById('titleScreen');
+      const gameOverOverlay = document.getElementById('gameOverOverlay');
+      const pauseOverlay = document.getElementById('pauseOverlay');
+      const scoreDisplay = document.getElementById('scoreDisplay');
+      const highDisplay = document.getElementById('highDisplay');
+      const finalScoreEl = document.getElementById('finalScore');
+      const newBestEl = document.getElementById('newBest');
+      const goSettingsEl = document.getElementById('goSettings');
+      const speedBar = document.getElementById('speedBar');
+      const controlsArea = document.getElementById('controlsArea');
+      const confirmOverlay = document.getElementById('confirmOverlay');
+      const settingsScreen = document.getElementById('settingsScreen');
+      const btnPlayPause = document.getElementById('btnPlayPause');
+      const bigFoodStatusEl = document.getElementById('bigFoodStatus');
+      const bfScoreEl = document.getElementById('bfScore');
+      const bfBarEl = document.getElementById('bfBar');
+
+      let titleAnim = true;
+      function drawTitleSnake() {
+        const tc = document.getElementById('titleSnake');
+        const tctx = tc.getContext('2d');
+        const t = Date.now() / 200;
+        tctx.clearRect(0, 0, 180, 36);
+        for (let i = 0; i < 9; i++) {
+          const x = 6 + i * 16 + Math.sin(t + i * .5) * 3, y = 12 + Math.cos(t + i * .7) * 6;
+          tctx.fillStyle = C.snake; tctx.fillRect(x, y, 13, 13);
+          if (i === 0) { tctx.fillStyle = C.snakeEye; tctx.fillRect(x + 9, y + 2, 2, 2); tctx.fillRect(x + 9, y + 8, 2, 2); }
+          else if (i % 3 === 0) { tctx.fillStyle = C.snakeEye; tctx.fillRect(x + 3, y + 3, 7, 7); }
+        }
+        const fx = 158 + Math.sin(t * .5) * 2, fy = 13 + Math.cos(t * .7) * 2;
+        tctx.fillStyle = C.food; tctx.fillRect(fx, fy, 11, 11);
+        tctx.fillStyle = C.foodInner; tctx.fillRect(fx + 3, fy + 3, 5, 5);
+        if (titleAnim) requestAnimationFrame(drawTitleSnake);
+      }
+
+      function generateBorderWalls() {
+        const w = [];
+        for (let x = 0; x < COLS; x++) { w.push({ x, y: 0 }); w.push({ x, y: ROWS - 1 }); }
+        for (let y = 1; y < ROWS - 1; y++) { w.push({ x: 0, y }); w.push({ x: COLS - 1, y }); }
+        return w;
+      }
+
+      function generateObstacles(existing) {
+        const total = COLS * ROWS;
+        const pct = DIFF[settings.difficulty].obsPct;
+        const maxObs = Math.floor(total * pct);
+        const numObs = Math.max(1, Math.floor(maxObs * (0.3 + Math.random() * 0.7)));
+        const mx = Math.floor(COLS / 2), my = Math.floor(ROWS / 2), sr = 4;
+        const obs = []; let tries = 0;
+        while (obs.length < numObs && tries < 3000) {
+          const x = Math.floor(Math.random() * COLS), y = Math.floor(Math.random() * ROWS);
+          tries++;
+          if (Math.abs(x - mx) <= sr && Math.abs(y - my) <= sr) continue;
+          if (existing.some(w => w.x === x && w.y === y)) continue;
+          if (obs.some(o => o.x === x && o.y === y)) continue;
+          obs.push({ x, y });
+        }
+        return obs;
+      }
+
+      function getSettingsLabel() {
+        const d = DIFF[settings.difficulty].label;
+        const w = settings.walls ? 'WALLS ON' : 'NO WALLS';
+        const o = settings.obstacles
+          ? `OBSTACLES (${Math.round(DIFF[settings.difficulty].obsPct * 100)}%)`
+          : 'NO OBSTACLES';
+        const g = settings.ghostMode ? 'GHOST' : '';
+        const t = settings.foodTimer ? 'TIMER' : '';
+        let base = `${d} · ${w} · ${o}`;
+        if (g) base += ` · ${g}`;
+        if (t) base += ` · ${t}`;
+        return base;
+      }
+
+      function init() {
+        resize();
+        const mx = Math.floor(COLS / 2), my = Math.floor(ROWS / 2);
+        snake = [{ x: mx, y: my }, { x: mx - 1, y: my }, { x: mx - 2, y: my }];
+        dir = { x: 1, y: 0 }; nextDir = { x: 1, y: 0 };
+        score = 0; speed = 1;
+        gameRunning = true; gamePaused = false; gameOver = false; started = true;
+        lastMove = 0; isBoosting = false; reviveTimeLeft = 0;
+        foodsEatenCounter = 0;
+        bigFood = null;
+        floatingTexts = [];
+
+        walls = settings.walls ? generateBorderWalls() : [];
+        if (settings.obstacles) walls = walls.concat(generateObstacles(walls));
+
+        const conflict = snake.some(s => walls.some(w => w.x === s.x && w.y === s.y));
+        if (conflict) {
+          walls = walls.filter(w => {
+            if (w.x === 0 || w.x === COLS - 1 || w.y === 0 || w.y === ROWS - 1) return true;
+            if (Math.abs(w.x - mx) <= 4 && Math.abs(w.y - my) <= 4) return false;
+            return true;
+          });
+        }
+
+        spawnFood();
+        updateHUD();
+      }
+
+      function spawnFood() {
+        let pos, tries = 0;
+        do {
+          pos = { x: Math.floor(Math.random() * COLS), y: Math.floor(Math.random() * ROWS) };
+          tries++;
+        } while (
+          (snake.some(s => s.x === pos.x && s.y === pos.y) || walls.some(w => w.x === pos.x && w.y === pos.y))
+          && tries < 2000
+        );
+        food = pos;
+        foodRemaining = DIFF[settings.difficulty].foodTime;
+      }
+
+      function spawnBigFood() {
+        let pos, tries = 0;
+        do {
+          pos = { x: Math.floor(Math.random() * COLS), y: Math.floor(Math.random() * ROWS) };
+          tries++;
+        } while (
+          (snake.some(s => s.x === pos.x && s.y === pos.y) ||
+            walls.some(w => w.x === pos.x && w.y === pos.y) ||
+            (food && food.x === pos.x && food.y === pos.y))
+          && tries < 2000
+        );
+        bigFood = pos;
+        bigFoodMaxTime = DIFF[settings.difficulty].bigFoodTime;
+        bigFoodRemaining = bigFoodMaxTime;
+      }
+
+      function getInterval() {
+        const d = DIFF[settings.difficulty];
+        const normalInterval = Math.max(40, d.base - (speed - 1) * d.step);
+        return isBoosting ? Math.max(25, normalInterval / 3) : normalInterval;
+      }
+
+      function update() {
+        if (!gameRunning || gamePaused || gameOver) return;
+        dir = { ...nextDir };
+        const head = { x: snake[0].x + dir.x, y: snake[0].y + dir.y };
+
+        const isInvincible = reviveTimeLeft > 0;
+        if (!settings.walls || isInvincible) {
+          if (head.x < 0) head.x = COLS - 1;
+          else if (head.x >= COLS) head.x = 0;
+          if (head.y < 0) head.y = ROWS - 1;
+          else if (head.y >= ROWS) head.y = 0;
+        } else {
+          if (head.x < 0 || head.x >= COLS || head.y < 0 || head.y >= ROWS) { die(); return; }
+        }
+
+        if (!isInvincible && !settings.ghostMode && snake.some(s => s.x === head.x && s.y === head.y)) { die(); return; }
+        if (!isInvincible && walls.some(w => w.x === head.x && w.y === head.y)) { die(); return; }
+
+        snake.unshift(head);
+
+        let ate = false;
+        if (head.x === food.x && head.y === food.y) {
+          const d = DIFF[settings.difficulty];
+          score += getFoodValue(); sfxEat(); spawnFood();
+          speed = Math.min(5, 1 + Math.floor(score / d.scorePer));
+          foodsEatenCounter++;
+          if (foodsEatenCounter >= 5 && !bigFood) {
+            foodsEatenCounter = 0;
+            spawnBigFood();
+          }
+          ate = true;
+        } else if (bigFood && head.x === bigFood.x && head.y === bigFood.y) {
+          const d = DIFF[settings.difficulty];
+          const pct = Math.max(0, bigFoodRemaining / bigFoodMaxTime);
+          const bonus = Math.floor(d.bigFoodMax * pct);
+          const pts = Math.max(5, bonus);
+          score += pts;
+          floatingTexts.push({ x: head.x * CELL, y: head.y * CELL, text: `+${pts}`, life: 1.0 });
+          sfxBonus();
+          bigFood = null;
+          speed = Math.min(5, 1 + Math.floor(score / d.scorePer));
+          ate = true;
+        }
+
+        if (ate) {
+          updateHUD();
+        } else {
+          snake.pop();
+        }
+      }
+
+      function die() {
+        gameOver = true; gameRunning = false; sfxDie();
+        const isNew = score > highScore;
+        if (isNew) { highScore = score; localStorage.setItem('snake2_hi', highScore || '0'); }
+        finalScoreEl.textContent = `SCORE: ${score || '0'}`;
+        newBestEl.style.display = isNew ? 'block' : 'none';
+        goSettingsEl.textContent = getSettingsLabel();
+        gameOverOverlay.classList.remove('hidden');
+        updateHUD();
+      }
+
+      function draw() {
+        ctx.fillStyle = C.bg; ctx.fillRect(0, 0, W, H);
+
+        ctx.strokeStyle = C.grid; ctx.lineWidth = .5;
+        for (let x = 0; x <= COLS; x++) { ctx.beginPath(); ctx.moveTo(x * CELL, 0); ctx.lineTo(x * CELL, H); ctx.stroke(); }
+        for (let y = 0; y <= ROWS; y++) { ctx.beginPath(); ctx.moveTo(0, y * CELL); ctx.lineTo(W, y * CELL); ctx.stroke(); }
+
+        walls.forEach(w => {
+          ctx.fillStyle = C.wall;
+          ctx.fillRect(w.x * CELL, w.y * CELL, CELL, CELL);
+          ctx.fillStyle = C.wallDot;
+          const s = Math.max(2, Math.floor(CELL * .18)), g = Math.max(3, Math.floor(CELL * .35));
+          ctx.fillRect(w.x * CELL + g, w.y * CELL + g, s, s);
+          ctx.fillRect(w.x * CELL + CELL - g - s, w.y * CELL + CELL - g - s, s, s);
+        });
+
+        const pulse = Math.sin(Date.now() / 150) * .5 + .5;
+        const shrink = Math.floor(pulse * Math.max(1, CELL * .15));
+        ctx.fillStyle = C.food;
+        ctx.fillRect(food.x * CELL + shrink, food.y * CELL + shrink, CELL - shrink * 2, CELL - shrink * 2);
+        const ins = Math.max(3, Math.floor(CELL * .28));
+        ctx.fillStyle = C.foodInner;
+        ctx.fillRect(food.x * CELL + ins, food.y * CELL + ins, CELL - ins * 2, CELL - ins * 2);
+
+        if (reviveTimeLeft > 0 && Math.floor(Date.now() / 150) % 2) ctx.globalAlpha = 0.3;
+        for (let i = snake.length - 1; i >= 0; i--) {
+          const seg = snake[i];
+          const isHead = i === 0, pad = 1;
+          if (!isHead) {
+            ctx.fillStyle = 'rgba(15,56,15,.15)';
+            ctx.fillRect(seg.x * CELL + pad + 1, seg.y * CELL + pad + 1, CELL - pad * 2, CELL - pad * 2);
+          }
+          ctx.fillStyle = C.snake;
+          ctx.fillRect(seg.x * CELL + pad, seg.y * CELL + pad, CELL - pad * 2, CELL - pad * 2);
+
+          if (isHead) {
+            ctx.fillStyle = C.snakeEye;
+            const es = Math.max(2, Math.floor(CELL * .15));
+            const e1 = Math.max(3, Math.floor(CELL * .22));
+            const e2 = Math.max(7, Math.floor(CELL * .55));
+            if (dir.x === 1) { ctx.fillRect(seg.x * CELL + CELL - e1, seg.y * CELL + e1, es, es); ctx.fillRect(seg.x * CELL + CELL - e1, seg.y * CELL + e2, es, es); }
+            else if (dir.x === -1) { ctx.fillRect(seg.x * CELL + e1 - es, seg.y * CELL + e1, es, es); ctx.fillRect(seg.x * CELL + e1 - es, seg.y * CELL + e2, es, es); }
+            else if (dir.y === -1) { ctx.fillRect(seg.x * CELL + e1, seg.y * CELL + e1 - es, es, es); ctx.fillRect(seg.x * CELL + e2, seg.y * CELL + e1 - es, es, es); }
+            else { ctx.fillRect(seg.x * CELL + e1, seg.y * CELL + CELL - e1, es, es); ctx.fillRect(seg.x * CELL + e2, seg.y * CELL + CELL - e1, es, es); }
+          } else if (i % 3 === 0) {
+            ctx.fillStyle = C.snakeEye;
+            const ms = Math.max(3, Math.floor(CELL * .3)), mo = Math.floor((CELL - ms) / 2);
+            ctx.fillRect(seg.x * CELL + mo, seg.y * CELL + mo, ms, ms);
+          }
+        }
+        ctx.globalAlpha = 1.0;
+
+        if (gameOver && Math.floor(Date.now() / 200) % 2) {
+          snake.forEach(seg => {
+            ctx.fillStyle = C.snakeEye;
+            ctx.fillRect(seg.x * CELL + 1, seg.y * CELL + 1, CELL - 2, CELL - 2);
+          });
+        }
+
+        if (settings.foodTimer && food && gameRunning && !gameOver) {
+          const pct = Math.max(0, foodRemaining / DIFF[settings.difficulty].foodTime);
+          const barY = settings.walls ? CELL : 0;
+          ctx.fillStyle = C.food;
+          ctx.fillRect(0, barY, Math.floor(W * pct), 4);
+          ctx.fillStyle = C.snake;
+          ctx.fillRect(0, barY, Math.floor(W * pct), 1);
+
+          if (foodRemaining <= 2500 && Math.floor(Date.now() / 150) % 2) {
+            ctx.fillStyle = C.bg;
+            ctx.fillRect(food.x * CELL + 1, food.y * CELL + 1, CELL - 2, CELL - 2);
+          }
+        }
+
+        if (bigFood) {
+          const pct = Math.max(0, bigFoodRemaining / bigFoodMaxTime);
+          const blinkRate = pct > 0.3 ? 250 : 100;
+          const isBlink = Math.floor(Date.now() / blinkRate) % 2 === 0;
+
+          const exp = Math.floor(CELL * 0.4); // Extensão visual para fora da célula em 40% (o dobro adiciona 80% ao tamanho da célula)
+
+          if (isBlink) {
+            ctx.fillStyle = C.snake;
+            ctx.fillRect(bigFood.x * CELL - exp, bigFood.y * CELL - exp, CELL + exp * 2, CELL + exp * 2);
+            ctx.fillStyle = C.bg;
+            ctx.fillRect(bigFood.x * CELL - exp + Math.floor(CELL * 0.2), bigFood.y * CELL - exp + Math.floor(CELL * 0.2), CELL + exp * 2 - Math.floor(CELL * 0.4), CELL + exp * 2 - Math.floor(CELL * 0.4));
+            ctx.fillStyle = C.snake;
+            ctx.fillRect(bigFood.x * CELL - exp + Math.floor(CELL * 0.4), bigFood.y * CELL - exp + Math.floor(CELL * 0.4), CELL + exp * 2 - Math.floor(CELL * 0.8), CELL + exp * 2 - Math.floor(CELL * 0.8));
+          } else {
+            ctx.fillStyle = C.food;
+            ctx.fillRect(bigFood.x * CELL - exp + 2, bigFood.y * CELL - exp + 2, CELL + exp * 2 - 4, CELL + exp * 2 - 4);
+            ctx.fillStyle = C.snakeEye;
+            ctx.fillRect(bigFood.x * CELL - exp + Math.floor(CELL * 0.4), bigFood.y * CELL - exp + Math.floor(CELL * 0.4), CELL + exp * 2 - Math.floor(CELL * 0.8), CELL + exp * 2 - Math.floor(CELL * 0.8));
+          }
+
+          if (gameRunning && !gameOver) {
+            const barY = H - (settings.walls ? CELL : 0) - 4;
+            ctx.fillStyle = C.snake;
+            ctx.fillRect(0, barY, Math.floor(W * pct), 4);
+            ctx.fillStyle = C.bg;
+            ctx.fillRect(0, barY + 1, Math.floor(W * pct), 2);
+            ctx.fillStyle = C.snakeEye;
+            ctx.fillRect(0, barY + 2, Math.floor(W * pct), 1);
+          }
+        }
+
+        if (bigFood && gameRunning && !gameOver) {
+          const pct = Math.max(0, bigFoodRemaining / bigFoodMaxTime);
+          const bonus = Math.max(5, Math.floor(DIFF[settings.difficulty].bigFoodMax * pct));
+          bigFoodStatusEl.style.display = 'flex';
+          bfScoreEl.textContent = bonus;
+          bfBarEl.style.width = `${pct * 100}%`;
+        } else {
+          bigFoodStatusEl.style.display = 'none';
+        }
+
+        if (floatingTexts.length > 0) {
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.font = `bold ${Math.max(18, CELL*1.5)}px "VT323", monospace`;
+          floatingTexts.forEach(ft => {
+            ctx.globalAlpha = Math.max(0, ft.life);
+            ctx.fillStyle = C.bg;
+            ctx.fillText(ft.text, ft.x + CELL/2 + 2, ft.y + CELL/2 + 2);
+            ctx.fillText(ft.text, ft.x + CELL/2 - 2, ft.y + CELL/2 - 2);
+            ctx.fillText(ft.text, ft.x + CELL/2 + 2, ft.y + CELL/2 - 2);
+            ctx.fillText(ft.text, ft.x + CELL/2 - 2, ft.y + CELL/2 + 2);
+            ctx.fillStyle = C.snake;
+            ctx.fillText(ft.text, ft.x + CELL/2, ft.y + CELL/2);
+          });
+          ctx.globalAlpha = 1.0;
+        }
+      }
+
+      function updateHUD() {
+        scoreDisplay.textContent = `SCORE: ${score || '0'}`;
+        highDisplay.textContent = `BEST: ${highScore || '---'}`;
+        speedBar.querySelectorAll('.speed-dot').forEach((d, i) => d.classList.toggle('active', i < speed));
+      }
+
+      let lastLoopTs = 0;
+      function loop(ts) {
+        let dt = 0;
+        if (lastLoopTs) dt = Math.min(ts - lastLoopTs, 100);
+        lastLoopTs = ts;
+
+        if (gameRunning && !gamePaused && !gameOver) {
+          if (reviveTimeLeft > 0) reviveTimeLeft -= dt;
+          if (settings.foodTimer && food) {
+            foodRemaining -= dt;
+            if (foodRemaining <= 0) {
+              spawnFood();
+              sfxMiss();
+            }
+          }
+          if (bigFood) {
+            bigFoodRemaining -= dt;
+            if (bigFoodRemaining <= 0) {
+              bigFood = null;
+              sfxMiss();
+            }
+          }
+        }
+        
+        floatingTexts.forEach(ft => {
+            ft.life -= dt / 1000;
+            ft.y -= (dt / 1000) * 40;
+        });
+        floatingTexts = floatingTexts.filter(ft => ft.life > 0);
+
+        if (ts - lastMove >= getInterval()) { update(); lastMove = ts; }
+        draw();
+        animFrame = requestAnimationFrame(loop);
+      }
+
+      function startGame() {
+        titleAnim = false;
+        titleScreen.classList.add('hidden');
+        gameOverOverlay.classList.add('hidden');
+        pauseOverlay.classList.add('hidden');
+        confirmOverlay.classList.add('hidden');
+        controlsArea.classList.remove('hidden');
+        if (btnPlayPause) btnPlayPause.textContent = 'PAUSE';
+        init();
+        lastMove = performance.now();
+        if (animFrame) cancelAnimationFrame(animFrame);
+        animFrame = requestAnimationFrame(loop);
+      }
+
+      function resumeGame() {
+        gameOver = false;
+        gameRunning = true;
+        gamePaused = true;
+        gameOverOverlay.classList.add('hidden');
+        pauseOverlay.classList.remove('hidden');
+        if (btnPlayPause) btnPlayPause.textContent = 'RESUME';
+        reviveTimeLeft = 3000;
+        lastMove = performance.now();
+      }
+
+      function showMenu() {
+        gameRunning = false; started = false;
+        if (animFrame) cancelAnimationFrame(animFrame);
+        gameOverOverlay.classList.add('hidden');
+        pauseOverlay.classList.add('hidden');
+        confirmOverlay.classList.add('hidden');
+        settingsScreen.classList.add('hidden');
+        titleScreen.classList.remove('hidden');
+        controlsArea.classList.add('hidden');
+        if (bigFoodStatusEl) bigFoodStatusEl.style.display = 'none';
+        titleAnim = true;
+        drawTitleSnake();
+      }
+
+      function togglePause() {
+        if (gameOver || !started) return;
+        if (!confirmOverlay.classList.contains('hidden')) return;
+        gamePaused = !gamePaused;
+        pauseOverlay.classList.toggle('hidden', !gamePaused);
+        if (btnPlayPause) btnPlayPause.textContent = gamePaused ? 'RESUME' : 'PAUSE';
+        if (!gamePaused) lastMove = performance.now();
+      }
+
+      let wasPausedBeforeConfirm = false;
+      function confirmQuit() {
+        if (!started || gameOver) {
+          showMenu();
+          return;
+        }
+        wasPausedBeforeConfirm = gamePaused;
+        gamePaused = true;
+        pauseOverlay.classList.add('hidden');
+        confirmOverlay.classList.remove('hidden');
+      }
+
+      let isBoosting = false;
+
+      function setDir(dx, dy, fromSwipe = false) {
+        if (dir.x === -dx && dir.y === -dy) return;
+        if (nextDir.x === dx && nextDir.y === dy) {
+          if (!fromSwipe) isBoosting = true;
+          if (gameRunning && performance.now() - lastMove > 20) {
+            update();
+            lastMove = performance.now();
+          }
+          return;
+        }
+        if (dx !== 0 || dy !== 0) nextDir = { x: dx, y: dy };
+      }
+
+      document.addEventListener('keydown', e => {
+        ensureAudio();
+        switch (e.key) {
+          case 'ArrowUp': case 'w': case 'W': e.preventDefault(); setDir(0, -1); break;
+          case 'ArrowDown': case 's': case 'S': e.preventDefault(); setDir(0, 1); break;
+          case 'ArrowLeft': case 'a': case 'A': e.preventDefault(); setDir(-1, 0); break;
+          case 'ArrowRight': case 'd': case 'D': e.preventDefault(); setDir(1, 0); break;
+          case 'Enter': if (!started || gameOver) startGame(); break;
+          case 'p': case 'P': case 'Escape': case ' ': e.preventDefault(); togglePause(); break;
+        }
+      });
+
+      document.addEventListener('keyup', () => { isBoosting = false; });
+      document.addEventListener('mouseup', () => { isBoosting = false; });
+      document.addEventListener('touchend', () => { isBoosting = false; }, { passive: true });
+
+      function bindBtn(id, fn) {
+        const el = document.getElementById(id);
+        const h = e => { e.preventDefault(); e.stopPropagation(); ensureAudio(); fn(); };
+        el.addEventListener('touchstart', h, { passive: false });
+        el.addEventListener('mousedown', e => { e.preventDefault(); ensureAudio(); fn(); });
+      }
+
+      bindBtn('btnUp', () => { if (started && !gameOver) setDir(0, -1); });
+      bindBtn('btnDown', () => { if (started && !gameOver) setDir(0, 1); });
+      bindBtn('btnLeft', () => { if (started && !gameOver) setDir(-1, 0); });
+      bindBtn('btnRight', () => { if (started && !gameOver) setDir(1, 0); });
+      bindBtn('btnPlayPause', () => { 
+        if (!started || gameOver) startGame(); 
+        else togglePause(); 
+      });
+      bindBtn('btnActionMenu', () => { confirmQuit(); });
+      bindBtn('btnActionConfig', () => {
+        if (!started || gameOver) return;
+        gamePaused = true;
+        if (btnPlayPause) btnPlayPause.textContent = 'RESUME';
+        pauseOverlay.classList.add('hidden');
+        settingsScreen.classList.remove('hidden');
+      });
+
+      const bindOverlay = (id, fn) => {
+        const el = document.getElementById(id);
+        el.addEventListener('click', e => { e.preventDefault(); e.stopPropagation(); ensureAudio(); fn(); });
+        el.addEventListener('touchend', e => { e.preventDefault(); e.stopPropagation(); ensureAudio(); fn(); });
+      };
+      bindOverlay('startBtn', startGame);
+      bindOverlay('btnRevive', resumeGame);
+      bindOverlay('btnPlayAgain', startGame);
+      bindOverlay('btnMenu', showMenu);
+      bindOverlay('btnConfirmQuit', () => { confirmOverlay.classList.add('hidden'); showMenu(); });
+      bindOverlay('btnOpenSettings', () => {
+         titleScreen.classList.add('hidden');
+         settingsScreen.classList.remove('hidden');
+      });
+      bindOverlay('btnCloseSettings', () => {
+         settingsScreen.classList.add('hidden');
+         if (started && !gameOver) {
+           pauseOverlay.classList.remove('hidden');
+         } else {
+           titleScreen.classList.remove('hidden');
+         }
+      });
+      bindOverlay('btnCancelQuit', () => {
+        confirmOverlay.classList.add('hidden');
+        gamePaused = wasPausedBeforeConfirm;
+        if (gamePaused) pauseOverlay.classList.remove('hidden');
+      });
+
+      let tx = 0, ty = 0;
+      canvas.addEventListener('touchstart', e => { tx = e.touches[0].clientX; ty = e.touches[0].clientY; ensureAudio(); }, { passive: true });
+      canvas.addEventListener('touchend', e => {
+        const dx = e.changedTouches[0].clientX - tx, dy = e.changedTouches[0].clientY - ty;
+        if (Math.max(Math.abs(dx), Math.abs(dy)) < 20) { if (!started || gameOver) startGame(); return; }
+        if (!started || gameOver) return;
+        if (Math.abs(dx) > Math.abs(dy)) setDir(dx > 0 ? 1 : -1, 0, true); else setDir(0, dy > 0 ? 1 : -1, true);
+      }, { passive: true });
+
+      let rt;
+      window.addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(() => { if (started && !gameOver) resize(); }, 100); });
+
+      if ('ontouchstart' in window) document.getElementById('desktopHint').style.display = 'none';
+
+      resize(); updateHUD(); drawTitleSnake();
+    })();
+  </script>
+</body>
+
+</html>
