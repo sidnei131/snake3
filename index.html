@@ -100,6 +100,7 @@
       background: var(--lcd-darkest)
     }
 
+    /* Canvas area — bright LCD */
     .canvas-area {
       flex: 1;
       display: flex;
@@ -118,9 +119,6 @@
     }
 
     /* Overlays — match canvas bright area */
-    /* Exemlpo de comentário em código:
-     * essa classe é para colorir o fundo da tela inicial
-     */
     .overlay {
       position: absolute;
       inset: 0;
@@ -129,7 +127,7 @@
       align-items: center;
       justify-content: center;
       z-index: 500;
-      background: red;/*var(--lcd-bg-overlay, rgba(155, 188, 15, .94));*/
+      background: var(--lcd-bg-overlay, rgba(155, 188, 15, .94));
       overflow-y: auto;
       padding: 16px 12px;
     }
